@@ -66,7 +66,22 @@ public sealed partial class PinItemViewModel : ObservableObject
     /// <summary>
     /// Pinin hedefi şu an erişilemez veya geçersiz ise <c>true</c> (bozuk pin).
     /// </summary>
-    public bool IsBroken => PinHealth.IsBroken(Pin);
+    /// <remarks>
+    /// Değer arka planda hesaplanıp <see cref="SetBroken"/> ile verilir. Bağlama sırasında
+    /// dosya sistemine dokunulmaz; ağ yolu ya da takılı olmayan sürücü UI'yi dondurmaz.
+    /// </remarks>
+    public bool IsBroken { get; private set; }
+
+    public void SetBroken(bool value)
+    {
+        if (IsBroken == value)
+        {
+            return;
+        }
+
+        IsBroken = value;
+        OnPropertyChanged(nameof(IsBroken));
+    }
 
     /// <summary>
     /// Pinin dahil olduğu koleksiyonlar. Kartta en fazla iki tanesi rozet olarak
@@ -232,43 +247,67 @@ public sealed partial class PinItemViewModel : ObservableObject
         return false;
     }
 
+    /// <summary>
+    /// İkonu yükler. Kısayol çözme, dosya varlık kontrolü ve küçük resim alma
+    /// arka plan iş parçacığında yapılır; yalnızca BitmapImage UI iş parçacığında oluşturulur.
+    /// Böylece yavaş ya da erişilemeyen yollar pencerenin çizilmesini engellemez.
+    /// </summary>
     private static async Task<BitmapImage?> LoadIconImageAsync(string path)
     {
-        var iconPath = ShortcutResolver.ResolveIconSource(path) ?? path;
-
-        if (IconCache.TryGetValue(iconPath, out var cached))
+        if (IconCache.TryGetValue(path, out var cached))
         {
             return cached;
         }
 
-        BitmapImage? bitmap;
+        StorageItemThumbnail? thumbnail;
         try
         {
-            if (Directory.Exists(iconPath))
+            thumbnail = await Task.Run(async () =>
             {
-                using var thumbnail = await (await StorageFolder.GetFolderFromPathAsync(iconPath)).GetThumbnailAsync(ThumbnailMode.SingleItem, 256);
-                bitmap = new BitmapImage();
-                await bitmap.SetSourceAsync(thumbnail);
-            }
-            else if (File.Exists(iconPath))
-            {
-                using var thumbnail = await (await StorageFile.GetFileFromPathAsync(iconPath)).GetThumbnailAsync(ThumbnailMode.SingleItem, 256);
-                bitmap = new BitmapImage();
-                await bitmap.SetSourceAsync(thumbnail);
-            }
-            else
-            {
+                var iconPath = ShortcutResolver.ResolveIconSource(path) ?? Environment.ExpandEnvironmentVariables(path);
+                if (Directory.Exists(iconPath))
+                {
+                    var folder = await StorageFolder.GetFolderFromPathAsync(iconPath);
+                    return await folder.GetThumbnailAsync(ThumbnailMode.SingleItem, IconThumbnailSize);
+                }
+
+                if (File.Exists(iconPath))
+                {
+                    var file = await StorageFile.GetFileFromPathAsync(iconPath);
+                    return await file.GetThumbnailAsync(ThumbnailMode.SingleItem, IconThumbnailSize);
+                }
+
                 return null;
-            }
+            });
         }
         catch
         {
             return null;
         }
 
-        IconCache[iconPath] = bitmap;
-        return bitmap;
+        if (thumbnail is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using (thumbnail)
+            {
+                // Kart ikonu 34 px; yüksek DPI için 96 px'e çözmek yeterli, bellek tasarrufu sağlar.
+                var bitmap = new BitmapImage { DecodePixelWidth = 96 };
+                await bitmap.SetSourceAsync(thumbnail);
+                IconCache[path] = bitmap;
+                return bitmap;
+            }
+        }
+        catch
+        {
+            return null;
+        }
     }
+
+    private const uint IconThumbnailSize = 96;
 
     public static void ClearIconCache() => IconCache.Clear();
 

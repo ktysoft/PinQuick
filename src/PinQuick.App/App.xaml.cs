@@ -40,7 +40,14 @@ public partial class App : Application
     public static nint WindowHandle =>
         WinRT.Interop.WindowNative.GetWindowHandle(Window);
 
-    public static AppServices Services { get; } = new();
+    private static AppServices? _services;
+
+    /// <summary>
+    /// Servisler ilk kullanımda oluşturulur. Statik alan başlatıcısında oluşturulsaydı
+    /// veritabanı hatası, hata günlüğü bağlanmadan TypeInitializationException ile
+    /// uygulamayı iz bırakmadan kapatırdı.
+    /// </summary>
+    public static AppServices Services => _services ??= new AppServices();
 
     private const string SingleInstanceMutexName = @"Local\PinQuick.SingleInstance";
 
@@ -52,15 +59,7 @@ public partial class App : Application
         Loc.Language = AppSettings.Current.Language;
         UnhandledException += (s, e) =>
         {
-            try
-            {
-                File.AppendAllText(
-                    Path.Combine(Path.GetTempPath(), "pinquick-crash.log"),
-                    $"[{DateTime.Now:O}] {e.Exception}\n");
-            }
-            catch
-            {
-            }
+            LogCrash(e.Exception);
 
             // Zaman uyumsuz handler'lar ve XAML kaynak hataları gibi kurtarılabilir
             // durumlarda uygulamanın çökmesini engelle (log yukarıda tutulur).
@@ -75,13 +74,45 @@ public partial class App : Application
             return;
         }
 
-        Window = new MainWindow();
-        DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-        Window.Activate();
-
-        if (Window is MainWindow mainWindow)
+        try
         {
-            mainWindow.InitializeNativeBridge();
+            DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            Window = new MainWindow();
+            Window.Activate();
+
+            if (Window is MainWindow mainWindow)
+            {
+                mainWindow.InitializeNativeBridge();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Pencere kurulamazsa süreç arka planda boş/görünmez pencereyle açık kalmasın:
+            // aksi halde tek örnek kilidi tutulur ve sonraki açılışlar "zaten çalışıyor" der.
+            LogCrash(ex);
+            try
+            {
+                MessageBoxW(IntPtr.Zero, ex.Message, AppInfo.Title, 0x10u); // MB_ICONERROR
+            }
+            catch
+            {
+            }
+
+            _singleInstanceMutex?.Dispose();
+            Environment.Exit(1);
+        }
+    }
+
+    internal static void LogCrash(Exception? exception)
+    {
+        try
+        {
+            File.AppendAllText(
+                Path.Combine(Path.GetTempPath(), "pinquick-crash.log"),
+                $"[{DateTime.Now:O}] {exception}\n");
+        }
+        catch
+        {
         }
     }
 
@@ -119,8 +150,16 @@ public partial class App : Application
                 return;
             }
 
-            ShowWindow(hwnd, 9); // SW_RESTORE
-            SetForegroundWindow(hwnd);
+            // Pencereyi bu süreçten ShowWindow ile göstermek, tepsideki gizli WinUI
+            // penceresini içeriksiz bir çerçeve olarak açıyordu. Çalışan örneğe mesaj
+            // gönderilir; pencereyi kendi AppWindow'u üzerinden o gösterir.
+            _ = GetWindowThreadProcessId(hwnd, out var processId);
+            if (processId != 0)
+            {
+                AllowSetForegroundWindow(processId);
+            }
+
+            PostMessageW(hwnd, NativeWindowBridge.WmShowRequest, 0, 0);
         }
         catch
         {
@@ -134,10 +173,13 @@ public partial class App : Application
     private static extern int MessageBoxW(IntPtr hWnd, string lpText, string lpCaption, uint uType);
 
     [DllImport("user32.dll")]
-    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    private static extern bool PostMessageW(IntPtr hWnd, uint msg, nint wParam, nint lParam);
 
     [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(uint processId);
 
     public static void Restart()
     {

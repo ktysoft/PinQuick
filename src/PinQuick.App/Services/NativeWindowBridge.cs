@@ -39,6 +39,19 @@ internal sealed class NativeWindowBridge : IDisposable
     private const uint SwpNoSize = 0x0001;
     private const uint SwpShowWindow = 0x0040;
 
+    /// <summary>
+    /// Explorer yeniden başladığında tüm pencerelere yayınlanan mesaj. Gelince tepsi
+    /// ikonu yeniden eklenir; aksi halde ikon kaybolur ve gizli pencereye dönülemez.
+    /// </summary>
+    private static readonly uint WmTaskbarCreated = RegisterWindowMessageW("TaskbarCreated");
+
+    /// <summary>
+    /// İkinci açılan örneğin, çalışan örneğe "pencereni göster" demek için gönderdiği mesaj.
+    /// Gizli pencere Win32 ShowWindow ile gösterilirse WinUI içerik çizmez ve ekranda
+    /// yalnız boş çerçeve kalır; bu yüzden gösterme işini çalışan örnek kendisi yapar.
+    /// </summary>
+    internal static readonly uint WmShowRequest = RegisterWindowMessageW("PinQuick.ShowWindow");
+
     private readonly nint _hwnd;
     private readonly nint _icon;
     private nint _menu;
@@ -53,6 +66,8 @@ internal sealed class NativeWindowBridge : IDisposable
     public event Action? ToggleWindowRequested;
 
     public event Action? ExitRequested;
+
+    public event Action? ShowRequested;
 
     public NativeWindowBridge(nint hwnd)
     {
@@ -159,6 +174,11 @@ internal sealed class NativeWindowBridge : IDisposable
         {
             DestroyIcon(_icon);
         }
+
+        if (_subclassProc is not null)
+        {
+            RemoveWindowSubclass(_hwnd, _subclassProc, 1);
+        }
     }
 
     private void AddTrayIcon()
@@ -189,6 +209,17 @@ internal sealed class NativeWindowBridge : IDisposable
 
     private nint WndProc(nint hWnd, uint uMsg, nint wParam, nint lParam, nint uIdSubclass, nint dwRefData)
     {
+        if (WmTaskbarCreated != 0 && uMsg == WmTaskbarCreated && _trayShown && !_disposed)
+        {
+            AddTrayIcon();
+        }
+
+        if (WmShowRequest != 0 && uMsg == WmShowRequest)
+        {
+            ShowRequested?.Invoke();
+            return 0;
+        }
+
         if (uMsg == WmHotkey && wParam == IdHotkey)
         {
             ToggleWindowRequested?.Invoke();
@@ -289,6 +320,12 @@ internal sealed class NativeWindowBridge : IDisposable
 
     [DllImport("comctl32.dll", SetLastError = true)]
     private static extern bool SetWindowSubclass(nint hWnd, SubclassProcDelegate pfnSubclass, nint uIdSubclass, nint dwRefData);
+
+    [DllImport("comctl32.dll", SetLastError = true)]
+    private static extern bool RemoveWindowSubclass(nint hWnd, SubclassProcDelegate pfnSubclass, nint uIdSubclass);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessageW(string lpString);
 
     [DllImport("comctl32.dll")]
     private static extern nint DefSubclassProc(nint hWnd, uint uMsg, nint wParam, nint lParam);

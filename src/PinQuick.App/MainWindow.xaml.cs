@@ -18,6 +18,7 @@ namespace PinQuick.App;
 public sealed partial class MainWindow : Window
 {
     private const int DwmwaUseImmersiveDarkMode = 20;
+    private const int DwmwaCloak = 13;
 
     private NativeWindowBridge? _native;
     private bool _isExitingFromTray;
@@ -69,6 +70,7 @@ public sealed partial class MainWindow : Window
         var bridge = new NativeWindowBridge(WindowNative.GetWindowHandle(this));
         bridge.ToggleWindowRequested += OnToggleWindowRequested;
         bridge.ExitRequested += OnExitRequested;
+        bridge.ShowRequested += ShowFromTray;
         _native = bridge;
         ApplyNativeSettings();
     }
@@ -92,7 +94,7 @@ public sealed partial class MainWindow : Window
         }
 
         args.Cancel = true;
-        sender.Hide();
+        HideToTray();
     }
 
     private void OnAppWindowChanged(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
@@ -106,27 +108,66 @@ public sealed partial class MainWindow : Window
             && sender.Presenter is OverlappedPresenter presenter
             && presenter.State == OverlappedPresenterState.Minimized)
         {
-            sender.Hide();
+            // Küçültme animasyonu sürerken gizlemek ekranda çerçeve izi bırakabiliyor;
+            // gizleme, olay bittikten sonra kuyruktan yapılır.
+            DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () =>
+                {
+                    if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+                    {
+                        HideToTray();
+                    }
+                });
         }
     }
 
     private void OnToggleWindowRequested()
     {
-        if (AppWindow.IsVisible)
+        if (AppWindow.IsVisible && !IsMinimized())
         {
-            AppWindow.Hide();
+            HideToTray();
         }
         else
         {
-            if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State != OverlappedPresenterState.Maximized)
-            {
-                presenter.Restore();
-            }
-
-            AppWindow.Show();
-            NativeWindowBridge.BringToFront(WindowNative.GetWindowHandle(this));
-            Activate();
+            ShowFromTray();
         }
+    }
+
+    private bool IsMinimized()
+        => AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+
+    /// <summary>
+    /// Pencereyi tepsiye gizler. Önce DWM ile örtülür (cloak), böylece Windows 11'in
+    /// çerçevesi ve gölgesi ekranda iz olarak kalmaz; sonra AppWindow gizlenir.
+    /// </summary>
+    private void HideToTray()
+    {
+        SetCloaked(true);
+        AppWindow.Hide();
+    }
+
+    /// <summary>
+    /// Pencereyi tepsiden geri getirir: küçültülmüşse eski durumuna döner, gösterilir,
+    /// örtü kaldırılır ve öne alınır.
+    /// </summary>
+    private void ShowFromTray()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
+
+        AppWindow.Show();
+        SetCloaked(false);
+        NativeWindowBridge.BringToFront(WindowNative.GetWindowHandle(this));
+        Activate();
+    }
+
+    private void SetCloaked(bool cloaked)
+    {
+        int value = cloaked ? 1 : 0;
+        _ = DwmSetWindowAttribute(WindowNative.GetWindowHandle(this), DwmwaCloak, ref value, sizeof(int));
     }
 
     private void OnExitRequested()

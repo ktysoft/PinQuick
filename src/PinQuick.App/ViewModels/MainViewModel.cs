@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using PinQuick.Core.Models;
+using PinQuick.Core.Security;
 using PinQuick.Core.Services;
 using PinQuick.Windows;
 using PinQuick.App.Services;
@@ -82,6 +84,19 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ProcessLauncher _launcher;
     private List<Pin>? _allPins;
     private int _filterVersion;
+    private CancellationTokenSource? _searchHistoryCts;
+
+    /// <summary>
+    /// Pin Id'sine göre "bozuk" durumu. Dosya sistemi kontrolü pahalı olduğu için
+    /// yüklemede bir kez, arka planda hesaplanır; Yenile ile temizlenir.
+    /// </summary>
+    private readonly ConcurrentDictionary<long, bool> _healthCache = new();
+
+    /// <summary>
+    /// Liste gösterilmeden önce ikonlar için beklenecek en uzun süre. Kalan ikonlar
+    /// hazır olunca kartta kendiliğinden belirir; yavaş yollar listeyi bekletmez.
+    /// </summary>
+    private static readonly TimeSpan IconWaitBudget = TimeSpan.FromMilliseconds(300);
 
     [ObservableProperty]
     public partial string SearchQuery { get; set; } = string.Empty;
@@ -150,12 +165,39 @@ public MainViewModel(
 
     partial void OnSearchQueryChanged(string value)
     {
-        if (!string.IsNullOrWhiteSpace(value))
+        ScheduleRecordSearch(value);
+        _ = ApplyFilterAsync();
+    }
+
+    /// <summary>
+    /// Aramayı, yazım durduktan sonra geçmişe kaydeder. Her tuş vuruşunda kaydetmek
+    /// geçmişi yarım sorgularla ("a", "ab", "abc") doldurur ve ayar dosyasını her
+    /// tuşta diske yazar.
+    /// </summary>
+    private async void ScheduleRecordSearch(string? value)
+    {
+        _searchHistoryCts?.Cancel();
+        _searchHistoryCts?.Dispose();
+        _searchHistoryCts = null;
+
+        var query = value?.Trim();
+        if (string.IsNullOrEmpty(query))
         {
-            RecordSearch(value.Trim());
+            return;
         }
 
-        _ = ApplyFilterAsync();
+        var cts = new CancellationTokenSource();
+        _searchHistoryCts = cts;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1.5), cts.Token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        RecordSearch(query);
     }
 
     private void RecordSearch(string query)
@@ -212,8 +254,11 @@ public MainViewModel(
         try
         {
             await LoadCollectionsAsync();
-            var pins = await _pinManager.GetAllAsync();
+            // Microsoft.Data.Sqlite "async" çağrıları aslında eşzamanlı çalışır; UI'yi
+            // bekletmemek için okuma arka planda yapılır.
+            var pins = await Task.Run(() => _pinManager.GetAllAsync());
             _allPins = pins.ToList();
+            _healthCache.Clear();
             await ApplyFilterAsync();
         }
         finally
@@ -224,7 +269,7 @@ public MainViewModel(
 
     private async Task LoadCollectionsAsync()
     {
-        var collections = await _collectionManager.GetAllAsync();
+        var collections = await Task.Run(() => _collectionManager.GetAllAsync());
         var selectedId = SelectedCollection?.Id;
         Collections.Clear();
         foreach (var collection in collections)
@@ -254,49 +299,74 @@ public MainViewModel(
         var version = ++_filterVersion;
 
         var query = SearchQuery?.Trim() ?? string.Empty;
-        var pinned = _allPins
-            .Where(pin => PinFilterMapping.Matches(pin, CurrentFilter))
-            .Where(pin => SelectedCollection is null || pin.CollectionIds.Contains(SelectedCollection.Id));
+        var filter = CurrentFilter;
+        var sortMode = SortMode;
+        var selectedCollectionId = SelectedCollection?.Id;
+        var snapshot = _allPins.ToArray();
+        var healthCache = _healthCache;
 
-        if (!string.IsNullOrEmpty(query))
+        // Filtreleme, sıralama ve bozuk pin kontrolü (File.Exists) arka planda yapılır.
+        var (sortedPins, brokenIds) = await Task.Run(() =>
         {
-            pinned = pinned.Where(pin => MatchesQuery(pin, query));
+            bool IsBroken(Pin pin) => healthCache.GetOrAdd(pin.Id, _ => SafeIsBroken(pin));
+
+            IEnumerable<Pin> pinned = snapshot
+                .Where(pin => filter == PinFilter.Broken ? IsBroken(pin) : PinFilterMapping.Matches(pin, filter))
+                .Where(pin => selectedCollectionId is null || pin.CollectionIds.Contains(selectedCollectionId.Value));
+
+            if (!string.IsNullOrEmpty(query))
+            {
+                pinned = pinned.Where(pin => MatchesQuery(pin, query));
+            }
+
+            var sorted = filter == PinFilter.Recent && sortMode == PinSortMode.Default
+                ? pinned.OrderByDescending(pin => pin.LastUsedAt ?? DateTime.MinValue)
+                : sortMode switch
+                {
+                    PinSortMode.NameAsc => pinned.OrderBy(pin => pin.Title, StringComparer.CurrentCultureIgnoreCase),
+                    PinSortMode.NameDesc => pinned.OrderByDescending(pin => pin.Title, StringComparer.CurrentCultureIgnoreCase),
+                    PinSortMode.Recent => pinned.OrderByDescending(pin => pin.LastUsedAt ?? DateTime.MinValue),
+                    PinSortMode.Type => pinned.OrderBy(pin => pin.Type).ThenBy(pin => pin.Title, StringComparer.CurrentCultureIgnoreCase),
+                    _ => pinned
+                        .OrderBy(pin => pin.SortOrder)
+                        .ThenBy(pin => pin.Title, StringComparer.CurrentCultureIgnoreCase),
+                };
+
+            var list = sorted.ToList();
+            var broken = list.Where(IsBroken).Select(pin => pin.Id).ToHashSet();
+            return (list, broken);
+        });
+
+        if (version != _filterVersion)
+        {
+            return;
         }
 
-        var sorted = CurrentFilter == PinFilter.Recent && SortMode == PinSortMode.Default
-            ? pinned.OrderByDescending(pin => pin.LastUsedAt ?? DateTime.MinValue)
-            : SortMode switch
-            {
-                PinSortMode.NameAsc => pinned.OrderBy(pin => pin.Title, StringComparer.CurrentCultureIgnoreCase),
-                PinSortMode.NameDesc => pinned.OrderByDescending(pin => pin.Title, StringComparer.CurrentCultureIgnoreCase),
-                PinSortMode.Recent => pinned.OrderByDescending(pin => pin.LastUsedAt ?? DateTime.MinValue),
-                PinSortMode.Type => pinned.OrderBy(pin => pin.Type).ThenBy(pin => pin.Title, StringComparer.CurrentCultureIgnoreCase),
-                _ => pinned
-                    .OrderBy(pin => pin.SortOrder)
-                    .ThenBy(pin => pin.Title, StringComparer.CurrentCultureIgnoreCase),
-            };
-
-        var canReorder = CurrentFilter == PinFilter.All
-            && SelectedCollection is null
+        var canReorder = filter == PinFilter.All
+            && selectedCollectionId is null
             && string.IsNullOrEmpty(query)
-            && SortMode == PinSortMode.Default;
+            && sortMode == PinSortMode.Default;
         if (CanReorder != canReorder)
         {
             CanReorder = canReorder;
         }
 
         var collectionMap = Collections.ToDictionary(c => c.Id, c => c.Item);
-        var items = new List<PinItemViewModel>();
-        foreach (var pin in sorted)
+        var items = new List<PinItemViewModel>(sortedPins.Count);
+        foreach (var pin in sortedPins)
         {
             var item = new PinItemViewModel(pin);
             item.ToggleFavoriteRequested = OnToggleFavoriteRequested;
             item.SetCollections(collectionMap, pin.CollectionIds);
+            item.SetBroken(brokenIds.Contains(pin.Id));
 
             items.Add(item);
         }
 
-        await Task.WhenAll(items.Select(item => item.LoadIconAsync()));
+        // İkonların çoğu önbellekten anında gelir. Soğuk açılışta en fazla kısa bir süre
+        // beklenir; geç kalan ikonlar kart listede görünürken kendiliğinden yerine oturur.
+        var iconLoad = Task.WhenAll(items.Select(item => item.LoadIconAsync()));
+        await Task.WhenAny(iconLoad, Task.Delay(IconWaitBudget));
 
         if (version != _filterVersion)
         {
@@ -320,11 +390,25 @@ public MainViewModel(
         }
         catch (Exception ex)
         {
+            // Kayıt başarısızsa kartı eski durumuna döndür; aksi halde ekran ile veritabanı ayrışır.
+            item.IsFavorite = !item.IsFavorite;
             StatusMessage = ex.Message;
             return;
         }
 
         await ApplyFilterAsync();
+    }
+
+    private static bool SafeIsBroken(Pin pin)
+    {
+        try
+        {
+            return PinHealth.IsBroken(pin);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return false;
+        }
     }
 
     private static bool MatchesQuery(Pin pin, string query)
@@ -401,14 +485,25 @@ public MainViewModel(
             return;
         }
 
-        var pin = SelectedPin.Pin;
-        pin.RunAsAdministrator = true;
-        await LaunchPinAsync(pin);
+        await LaunchPinAsync(SelectedPin.Pin, asAdministrator: true);
     }
 
-    private async Task LaunchPinAsync(Pin pin)
+    private async Task LaunchPinAsync(Pin pin, bool asAdministrator = false)
     {
-        var result = _launcher.Start(pin);
+        // "Yönetici olarak çalıştır" tek seferliktir: bayrak yalnızca başlatma için açılır
+        // ve kayıttan önce geri alınır. Önceden pine kalıcı olarak yazılıyordu.
+        var originalRunAsAdministrator = pin.RunAsAdministrator;
+        LaunchResult result;
+        try
+        {
+            pin.RunAsAdministrator = originalRunAsAdministrator || asAdministrator;
+            result = _launcher.Start(pin);
+        }
+        finally
+        {
+            pin.RunAsAdministrator = originalRunAsAdministrator;
+        }
+
         if (!result.Success)
         {
             StatusMessage = result.ErrorMessage is null
