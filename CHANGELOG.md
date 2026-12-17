@@ -3,6 +3,19 @@
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) ve
 [SemVer](https://semver.org/spec/v2.0.0.html) biçimine uyar.
 
+## [1.4.2] - 2026-12-17
+
+### Düzeltildi
+
+- Tepsideyken uygulama ikinci kez açılınca ekranda içi boş pencere çerçevesi kalması
+  giderildi; tepsiye küçültme ve kapatmada pencere izi kalmıyor.
+- Açılışta pencerenin boş/saydam kalması giderildi: ikon yükleme, bozuk pin kontrolü,
+  filtreleme ve veritabanı okuması arka planda yapılıyor; ağ yolları arayüzü dondurmuyor.
+- "Yönetici olarak çalıştır" seçeneği artık pine kalıcı olarak yazılmıyor.
+- Arama geçmişi her tuş vuruşunda değil, yazım durunca kaydediliyor.
+- Açılış hatasında uygulama görünmez halde açık kalmıyor; hata gösterilip günlüğe yazılıyor.
+- Explorer yeniden başladığında tepsi ikonu geri geliyor.
+
 ## [1.4.1] - 2026-09-18
 
 ### Düzeltildi
