@@ -24,6 +24,13 @@ public sealed partial class MainWindow : Window
     private bool _isExitingFromTray;
     private DispatcherTimer? _backupTimer;
 
+    /// <summary>
+    /// Açılıştan sonraki ilk otomatik yedek denetimi. Kısa süren oturumlarda da yedek
+    /// alınabilsin diye saatlik denetim beklenmez.
+    /// </summary>
+    private static readonly TimeSpan FirstBackupCheckDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan BackupCheckInterval = TimeSpan.FromHours(1);
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int attributeValue, int attributeSize);
 
@@ -124,7 +131,9 @@ public sealed partial class MainWindow : Window
 
     private void OnToggleWindowRequested()
     {
-        if (AppWindow.IsVisible && !IsMinimized())
+        // Pencere açık ama başka pencerenin arkasındaysa gizlemek yerine öne getirilir.
+        if (AppWindow.IsVisible && !IsMinimized()
+            && NativeWindowBridge.IsForeground(WindowNative.GetWindowHandle(this)))
         {
             HideToTray();
         }
@@ -187,7 +196,7 @@ public sealed partial class MainWindow : Window
                 AppWindow.Resize(new SizeInt32(settings.WindowWidth.Value, settings.WindowHeight.Value));
             }
 
-            if (settings.WindowPositionX is int x && settings.WindowPositionY is int y)
+            if (settings.WindowPositionX is int x && settings.WindowPositionY is int y && IsTitleBarOnScreen(x, y))
             {
                 AppWindow.Move(new PointInt32(x, y));
             }
@@ -203,7 +212,18 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnClosed(object sender, WindowEventArgs args)
+    /// <summary>
+    /// Kayıtlı konum artık bağlı olmayan bir monitördeyse pencere görünmez açılırdı.
+    /// </summary>
+    private bool IsTitleBarOnScreen(int x, int y)
+        => DisplayArea.GetFromPoint(new PointInt32(x + AppWindow.Size.Width / 2, y + 16), DisplayAreaFallback.None) is not null;
+
+    private void OnClosed(object sender, WindowEventArgs args) => ReleaseSystemResources();
+
+    /// <summary>
+    /// Pencere durumunu kaydeder; tepsi ikonunu ve global kısayolu kaldırır.
+    /// </summary>
+    public void ReleaseSystemResources()
     {
         SaveWindowState();
         _backupTimer?.Stop();
@@ -224,6 +244,12 @@ public sealed partial class MainWindow : Window
                 }
 
                 settings.WindowMaximized = presenter.State == OverlappedPresenterState.Maximized;
+                if (settings.WindowMaximized)
+                {
+                    // Ekranı kaplayan boyut, normal pencere boyutunun üzerine yazılmaz.
+                    settings.Save();
+                    return;
+                }
             }
 
             settings.WindowWidth = AppWindow.Size.Width;
@@ -240,13 +266,15 @@ public sealed partial class MainWindow : Window
 
     private void InitializeAutoBackup()
     {
-        _backupTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+        _backupTimer = new DispatcherTimer { Interval = FirstBackupCheckDelay };
         _backupTimer.Tick += OnBackupTimerTick;
         _backupTimer.Start();
     }
 
-    private void OnBackupTimerTick(object? sender, object e)
+    private async void OnBackupTimerTick(object? sender, object e)
     {
+        _backupTimer!.Interval = BackupCheckInterval;
+
         var settings = AppSettings.Current;
         if (settings.AutoBackupFrequency == "Off")
         {
@@ -264,12 +292,13 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            BackupService.CreateBackup();
+            await Task.Run(BackupService.CreateBackup);
             settings.LastAutoBackupAt = DateTime.UtcNow;
             settings.Save();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            App.LogCrash(ex);
         }
     }
 

@@ -19,9 +19,11 @@ uygulamasıdır.
 - **Sidebar kategorileri ve koleksiyonlar** — Tüm Pinler, Uygulamalar, Klasörler,
   Dosyalar, Web Siteleri, Komutlar, Ayarlar, Scripts + kullanıcı koleksiyonlar
 - **Arama** — başlık, açıklama, etiket, hedef ve tür üzerinden
-- **Favoriler** — her pin favori olarak işaretlenebilir, sıralamada öne gelir
+- **Favoriler** — her pin favori olarak işaretlenebilir, ayrı kategoride listelenir
 - **Tema** — Sistem / Koyu / Açık
-- **Import / Export** — JSON (sürüm 1)
+- **Import / Export** — JSON (sürüm 1); koleksiyonlar ve sıra dahil
+- **Uygulama içi güncelleme** — "Güncelle" kurucuyu GitHub Releases'tan indirir, SHA-256
+  özetini doğrular, kurar ve uygulamayı yeniden açar
 - **Klavye gezinme** — Ctrl + K arama, Ctrl + N yeni pin, F2 düzenle, Delete sil,
   Ctrl + E/I export/import
 - **Lokal & gizli** — tüm veri SQLite'da yerel tutulur; telemetri yoktur
@@ -57,6 +59,16 @@ Uygulamayı çalıştırmak için (WinUI paketli uygulama, geliştirici modu ger
 ```powershell
 dotnet run --project src/PinQuick.App
 ```
+
+Kurucu (NSIS gerekir; `win-x64`, `win-x86` ve `win-arm64` için ayrı ayrı):
+
+```powershell
+dotnet publish src/PinQuick.App -c Release -r win-x64 -p:Platform=x64
+makensis /INPUTCHARSET UTF8 /DRID=win-x64 PinQuick.nsi
+```
+
+Uygulama içi güncelleme, sürüm etiketini (`v1.5.0`) ve `PinQuickSetup-<sürüm>-<mimari>.exe`
+dosya adını bekler; kurucular yayına bu adlarla eklenmelidir.
 
 ## Veri
 

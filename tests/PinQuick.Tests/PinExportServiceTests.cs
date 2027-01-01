@@ -122,7 +122,7 @@ public sealed class PinExportServiceTests
 
         if (!expectedValid)
         {
-            Assert.False(PathValidation.IsValidTarget(PinType.Website, target));
+            Assert.False(PathValidation.IsValidUrl(target));
             return;
         }
 

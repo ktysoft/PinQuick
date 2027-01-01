@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using PinQuick.Core.Models;
 
 namespace PinQuick.Windows;
@@ -9,6 +10,13 @@ namespace PinQuick.Windows;
 /// </summary>
 public sealed class ProcessLauncher
 {
+    private readonly Func<ProcessStartInfo, Process?> _start;
+
+    public ProcessLauncher(Func<ProcessStartInfo, Process?>? start = null)
+    {
+        _start = start ?? Process.Start;
+    }
+
     /// <summary>
     /// Pini başlatır. Başlatılamazsa LaunchResult hata bilgisiyle döner; exception fırlatmaz.
     /// </summary>
@@ -18,30 +26,27 @@ public sealed class ProcessLauncher
 
         if (!pin.IsEnabled)
         {
-            return LaunchResult.Failed("Bu pin devre dışı.");
+            return LaunchResult.Failed(LaunchError.Disabled);
         }
 
         var startInfo = BuildStartInfo(pin);
         if (startInfo is null)
         {
-            return LaunchResult.Failed("Bu pin türü için çalıştırma bilgisi oluşturulamadı.");
+            return LaunchResult.Failed(LaunchError.InvalidTarget);
         }
 
         try
         {
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return LaunchResult.Failed("Sistem çalıştırmayı başlatamadı.");
-            }
-
-            return LaunchResult.ProcessStarted(process.Id);
+            // Klasör, web adresi ve Windows ayarı çoğunlukla açık olan bir süreçte gösterilir;
+            // Process.Start o zaman null döner. Gerçek hatalar exception olarak gelir.
+            using var process = _start(startInfo);
+            return LaunchResult.Started(process?.Id);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception
                                        or System.IO.IOException
                                        or InvalidOperationException)
         {
-            return LaunchResult.Failed($"Pin başlatılamadı: {ex.Message}");
+            return LaunchResult.Failed(LaunchError.StartFailed, ex.Message);
         }
     }
 
@@ -72,7 +77,7 @@ public sealed class ProcessLauncher
             PinType.Command => CreateCmdStartInfo(pin, target),
             PinType.PowerShell => CreatePowerShellStartInfo(pin, target),
             PinType.Batch => CreateBatchStartInfo(pin, target),
-            PinType.Custom => CreateCustomStartInfo(pin),
+            PinType.Custom => CreateApplicationStartInfo(pin, target),
             _ => null,
         };
 
@@ -148,96 +153,48 @@ public sealed class ProcessLauncher
             return null;
         }
 
-        return new ProcessStartInfo(target)
-        {
-            UseShellExecute = true,
-            Verb = GetVerb(pin),
-        };
+        return CreateApplicationStartInfo(pin, target);
     }
 
     private static ProcessStartInfo CreateCmdStartInfo(Pin pin, string target)
-    {
-        var combined = CombineCommand(target, pin.Arguments);
-
-        if (pin.RunAsAdministrator)
-        {
-            return new ProcessStartInfo("cmd.exe")
-            {
-                UseShellExecute = true,
-                Verb = "runas",
-                Arguments = $"/d /c \"{combined}\"",
-            };
-        }
-
-        return new ProcessStartInfo("cmd.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = false,
-            Arguments = $"/d /s /c \"{combined}\"",
-        };
-    }
+        => CreateConsoleStartInfo(pin, "cmd.exe", $"/d /s /c \"{CombineCommand(target, pin.Arguments)}\"");
 
     private static ProcessStartInfo CreatePowerShellStartInfo(Pin pin, string target)
     {
-        if (pin.RunAsAdministrator)
-        {
-            var elevated = CombineCommand(target, pin.Arguments);
-            return new ProcessStartInfo("powershell.exe")
-            {
-                UseShellExecute = true,
-                Verb = "runas",
-                Arguments = $"-NoExit -NoProfile -Command \"{elevated}\"",
-            };
-        }
+        // Betik dosyası -File ile verilir; -Command, yolu boşluktan böler.
+        var scriptPath = target.Trim().Trim('"');
+        var isScriptFile = scriptPath.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase) && File.Exists(scriptPath);
+        var invocation = isScriptFile
+            ? CombineCommand($"-File \"{scriptPath}\"", pin.Arguments)
+            : $"-Command {QuoteArgument(CombineCommand(target, pin.Arguments))}";
 
-        return new ProcessStartInfo("powershell.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = false,
-            Arguments = $"-NoExit -NoProfile -Command \"{CombineCommand(target, pin.Arguments)}\"",
-        };
+        return CreateConsoleStartInfo(pin, "powershell.exe", $"-NoExit -NoProfile {invocation}");
     }
 
     private static ProcessStartInfo? CreateBatchStartInfo(Pin pin, string target)
+        => File.Exists(target)
+            ? CreateConsoleStartInfo(pin, "cmd.exe", $"/d /s /c \"{CombineCommand($"\"{target}\"", pin.Arguments)}\"")
+            : null;
+
+    private static ProcessStartInfo CreateConsoleStartInfo(Pin pin, string fileName, string arguments)
     {
-        if (!File.Exists(target))
-        {
-            return null;
-        }
-
-        var combined = CombineCommand($"\"{target}\"", pin.Arguments);
-
+        var startInfo = new ProcessStartInfo(fileName) { Arguments = arguments };
         if (pin.RunAsAdministrator)
         {
-            return new ProcessStartInfo("cmd.exe")
-            {
-                UseShellExecute = true,
-                Verb = "runas",
-                Arguments = $"/d /c {combined}",
-            };
+            startInfo.UseShellExecute = true;
+            startInfo.Verb = "runas";
         }
 
-        return new ProcessStartInfo("cmd.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = false,
-            Arguments = $"/d /s /c \"{combined}\"",
-        };
+        return startInfo;
     }
 
-    private static ProcessStartInfo? CreateCustomStartInfo(Pin pin)
-    {
-        if (string.IsNullOrWhiteSpace(pin.Target))
-        {
-            return null;
-        }
-
-        return new ProcessStartInfo(pin.Target)
-        {
-            UseShellExecute = true,
-            Verb = GetVerb(pin),
-        };
-    }
+    /// <summary>
+    /// Metni tek bir komut satırı argümanı yapar: içteki tırnaklar ve tırnaktan önceki
+    /// ters bölüler Windows kurallarına göre kaçırılır.
+    /// </summary>
+    private static string QuoteArgument(string value)
+        => $"\"{Regex.Replace(value, @"(\\*)(""|$)", match =>
+            match.Groups[1].Value + match.Groups[1].Value + (match.Groups[2].Length > 0 ? "\\\"" : string.Empty))}\"";
 
     private static string CombineCommand(string command, string arguments)
     {
@@ -263,24 +220,34 @@ public sealed class ProcessLauncher
 }
 
 /// <summary>
+/// Pinin başlatılamama nedeni. Kullanıcıya gösterilecek metni arayüz seçer.
+/// </summary>
+public enum LaunchError
+{
+    None,
+    Disabled,
+    InvalidTarget,
+    StartFailed,
+}
+
+/// <summary>
 /// Çalıştırma girişiminin sonucu.
 /// </summary>
 public sealed record LaunchResult
 {
-    private LaunchResult(bool success, int? processId, string? errorMessage)
-    {
-        Success = success;
-        ProcessId = processId;
-        ErrorMessage = errorMessage;
-    }
+    public LaunchError Error { get; private init; }
 
-    public bool Success { get; }
+    /// <summary>
+    /// Windows'un verdiği hata metni; yalnız <see cref="LaunchError.StartFailed"/> için doludur.
+    /// </summary>
+    public string? ErrorDetail { get; private init; }
 
-    public int? ProcessId { get; }
+    public int? ProcessId { get; private init; }
 
-    public string? ErrorMessage { get; }
+    public bool Success => Error == LaunchError.None;
 
-    public static LaunchResult ProcessStarted(int processId) => new(true, processId, null);
+    public static LaunchResult Started(int? processId) => new() { ProcessId = processId };
 
-    public static LaunchResult Failed(string errorMessage) => new(false, null, errorMessage);
+    public static LaunchResult Failed(LaunchError error, string? detail = null)
+        => new() { Error = error, ErrorDetail = detail };
 }

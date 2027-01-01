@@ -111,12 +111,16 @@ public sealed class DatabaseInitializer
     private static void UpdateSchemaVersion(SqliteConnection connection)
     {
         var current = GetSchemaVersion(connection);
+
+        // Taşıma ile sürüm kaydı birlikte tamamlanır; arada kesilirse ikisi de geri alınır.
+        using var transaction = connection.BeginTransaction();
         if (current < 2)
         {
-            MigrateToPinCollections(connection);
+            MigrateToPinCollections(connection, transaction);
         }
 
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText =
             """
             INSERT INTO SchemaVersion (Id, Version, AppliedAt) VALUES (1, $version, $appliedAt)
@@ -125,18 +129,24 @@ public sealed class DatabaseInitializer
         command.Parameters.AddWithValue("$version", CurrentSchemaVersion);
         command.Parameters.AddWithValue("$appliedAt", DateTime.UtcNow.ToString("o"));
         command.ExecuteNonQuery();
+        transaction.Commit();
     }
 
     /// <summary>
     /// Eski tek koleksiyon modelindeki (Pins.CollectionId) ilişkileri
-    /// PinCollections birleştirme tablosuna taşır.
+    /// PinCollections birleştirme tablosuna taşır. Eski sürümler yabancı anahtarları
+    /// zorlamadığı için silinmiş koleksiyonu gösteren pinler olabilir; onların bağı kaldırılır.
     /// </summary>
-    private static void MigrateToPinCollections(SqliteConnection connection)
+    private static void MigrateToPinCollections(SqliteConnection connection, SqliteTransaction transaction)
     {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText =
             """
-            INSERT INTO PinCollections (PinId, CollectionId)
+            UPDATE Pins SET CollectionId = NULL
+            WHERE CollectionId NOT IN (SELECT Id FROM Collections);
+
+            INSERT OR IGNORE INTO PinCollections (PinId, CollectionId)
             SELECT Id, CollectionId FROM Pins
             WHERE CollectionId IS NOT NULL;
             """;

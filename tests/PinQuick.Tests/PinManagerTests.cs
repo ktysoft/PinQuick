@@ -64,24 +64,13 @@ public sealed class PinManagerTests : DatabaseTestBase
         await PinManager.DeleteAsync(id);
 
         Assert.Null(await PinManager.GetByIdAsync(id));
-        Assert.Equal(0, await PinManager.CountAsync());
+        Assert.Empty(await PinManager.GetAllAsync());
     }
 
     [Fact]
     public async Task DeleteAsync_NonExisting_ThrowsKeyNotFound()
     {
         await Assert.ThrowsAsync<KeyNotFoundException>(() => PinManager.DeleteAsync(9999));
-    }
-
-    [Fact]
-    public async Task CountAsync_ReturnsPinCount()
-    {
-        await PinManager.AddAsync(CreatePin(title: "A", target: @"C:\A.exe"));
-        await PinManager.AddAsync(CreatePin(title: "B", target: @"C:\B.exe"));
-        await PinManager.AddAsync(CreatePin(title: "C", target: @"C:\C.exe"));
-
-        var count = await PinManager.CountAsync();
-        Assert.Equal(3, count);
     }
 
     [Fact]
@@ -182,5 +171,31 @@ public sealed class PinManagerTests : DatabaseTestBase
         var loaded = await PinManager.GetByIdAsync(pinId);
         Assert.NotNull(loaded);
         Assert.Contains(workId, loaded!.CollectionIds);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_TargetOfAnotherPin_Throws()
+    {
+        await PinManager.AddAsync(CreatePin("Bir", target: @"C:\bir.exe"));
+        var second = CreatePin("İki", target: @"C:\iki.exe");
+        second.Id = await PinManager.AddAsync(second);
+
+        second.Target = @"C:\BIR.exe";
+
+        await Assert.ThrowsAsync<DuplicatePinException>(() => PinManager.UpdateAsync(second));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ExistingDuplicateWithSameTarget_IsAllowed()
+    {
+        // Eski sürümler yinelenen pin bırakmış olabilir; açma ve favori kaydı engellenmemeli.
+        await PinManager.AddAsync(CreatePin("Bir"));
+        var copy = CreatePin("Kopya");
+        copy.Id = await Database.CreatePinRepository().AddAsync(copy);
+
+        copy.IsFavorite = true;
+        await PinManager.UpdateAsync(copy);
+
+        Assert.True((await PinManager.GetByIdAsync(copy.Id))!.IsFavorite);
     }
 }

@@ -17,23 +17,35 @@ public static class PinExportService
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public static string Export(IEnumerable<Pin> pins)
+    /// <summary>
+    /// Pinleri verilen sırayla yazar. <paramref name="collections"/> verilirse pinlerin üye
+    /// olduğu koleksiyonlar da adları ve renkleriyle eklenir.
+    /// </summary>
+    public static string Export(IEnumerable<Pin> pins, IEnumerable<Collection>? collections = null)
     {
         ArgumentNullException.ThrowIfNull(pins);
+
+        var pinList = pins.ToList();
+        var usedIds = pinList.SelectMany(pin => pin.CollectionIds).ToHashSet();
+        var used = (collections ?? []).Where(collection => usedIds.Contains(collection.Id)).ToList();
+        var names = used.ToDictionary(collection => collection.Id, collection => collection.Name);
 
         var export = new PinExportDocument
         {
             Version = CurrentVersion,
-            Pins = pins.Select(Map).ToList(),
+            Collections = used.Count == 0
+                ? null
+                : used.Select(collection => new CollectionExportItem { Name = collection.Name, Color = collection.Color }).ToList(),
+            Pins = pinList.Select(pin => Map(pin, names)).ToList(),
         };
 
         return JsonSerializer.Serialize(export, JsonOptions);
     }
 
-    public static IReadOnlyList<PinExportItem> Parse(string json)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+    public static IReadOnlyList<PinExportItem> Parse(string json) => ParseDocument(json).Pins!;
 
+    internal static PinExportDocument ParseDocument(string json)
+    {
         PinExportDocument? document;
         try
         {
@@ -49,7 +61,7 @@ public static class PinExportService
             throw new FormatException("Import edilecek dosya beklenen PinQuick formatında değil.");
         }
 
-        return document.Pins;
+        return document;
     }
 
     public static Pin ToPin(PinExportItem item)
@@ -82,8 +94,9 @@ public static class PinExportService
         };
     }
 
-    private static PinExportItem Map(Pin pin)
+    private static PinExportItem Map(Pin pin, IReadOnlyDictionary<long, string> collectionNames)
     {
+        var collections = pin.CollectionIds.Where(collectionNames.ContainsKey).Select(id => collectionNames[id]).ToList();
         return new PinExportItem
         {
             Title = pin.Title,
@@ -97,17 +110,31 @@ public static class PinExportService
             IsFavorite = pin.IsFavorite,
             RunAsAdministrator = pin.RunAsAdministrator,
             IsEnabled = pin.IsEnabled,
+            Collections = collections.Count == 0 ? null : collections,
         };
     }
 
-    private sealed class PinExportDocument
-    {
-        [JsonPropertyName("version")]
-        public int Version { get; set; }
+}
 
-        [JsonPropertyName("pins")]
-        public List<PinExportItem>? Pins { get; set; }
-    }
+internal sealed class PinExportDocument
+{
+    [JsonPropertyName("version")]
+    public int Version { get; set; }
+
+    [JsonPropertyName("collections")]
+    public List<CollectionExportItem>? Collections { get; set; }
+
+    [JsonPropertyName("pins")]
+    public List<PinExportItem>? Pins { get; set; }
+}
+
+internal sealed class CollectionExportItem
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    [JsonPropertyName("color")]
+    public string? Color { get; set; }
 }
 
 public sealed class PinExportItem
@@ -144,4 +171,7 @@ public sealed class PinExportItem
 
     [JsonPropertyName("enabled")]
     public bool? IsEnabled { get; set; }
+
+    [JsonPropertyName("collections")]
+    public List<string>? Collections { get; set; }
 }

@@ -134,6 +134,12 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusMessage { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Kayıtlı en az bir pin varsa <c>true</c>; boş listenin filtreden mi yoksa hiç pin
+    /// olmamasından mı kaynaklandığını ayırır.
+    /// </summary>
+    public bool HasAnyPins => _allPins is { Count: > 0 };
+
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
@@ -379,7 +385,7 @@ public MainViewModel(
             Pins.Add(item);
         }
 
-        StatusMessage = Pins.Count == 0 && _allPins.Count > 0 ? Loc.T("MsgNoPinsFound") : string.Empty;
+        StatusMessage = string.Empty;
     }
 
     private async void OnToggleFavoriteRequested(PinItemViewModel item)
@@ -432,24 +438,6 @@ public MainViewModel(
     /// oluşturur. Kart boyutu gibi UI değerlerinin yansıması için kullanılır.
     /// </summary>
     public void RecreatePins() => _ = ApplyFilterAsync();
-
-    [RelayCommand]
-    private void ClearSelection()
-    {
-        SelectedPin = null;
-    }
-
-    [RelayCommand]
-    private async Task ToggleFavoriteAsync()
-    {
-        if (SelectedPin is null)
-        {
-            return;
-        }
-
-        SelectedPin.IsFavorite = !SelectedPin.IsFavorite;
-        await PersistPinAsync(SelectedPin.Pin);
-    }
 
     [RelayCommand]
     private async Task DeleteSelectedAsync()
@@ -506,9 +494,7 @@ public MainViewModel(
 
         if (!result.Success)
         {
-            StatusMessage = result.ErrorMessage is null
-                ? Loc.T("MsgLaunchFailed")
-                : $"{Loc.T("MsgLaunchFailed")}: {result.ErrorMessage}";
+            StatusMessage = DescribeLaunchError("MsgLaunchFailed", result);
             return;
         }
 
@@ -538,54 +524,41 @@ public MainViewModel(
     }
 
     [RelayCommand]
-    private async Task OpenLocationAsync()
+    private void OpenLocation()
     {
         if (SelectedPin is null)
         {
             return;
         }
 
-        var pin = SelectedPin.Pin;
-        var locationPin = new Pin
+        if (PinTarget.GetLocation(SelectedPin.Pin) is not { } location)
         {
-            Title = pin.Title,
-            Type = PinType.Folder,
-            Target = GetFolderTarget(pin),
-        };
+            StatusMessage = Loc.T("MsgOpenLocationFailed");
+            return;
+        }
 
-        var result = _launcher.Start(locationPin);
+        var result = _launcher.Start(new Pin
+        {
+            Title = SelectedPin.Title,
+            Type = PinType.Folder,
+            Target = location,
+        });
         if (!result.Success)
         {
-            StatusMessage = result.ErrorMessage is null
-                ? Loc.T("MsgOpenLocationFailed")
-                : $"{Loc.T("MsgOpenLocationFailed")}: {result.ErrorMessage}";
+            StatusMessage = DescribeLaunchError("MsgOpenLocationFailed", result);
         }
     }
 
-    /// <summary>
-    /// Bir pinin hedefinin dosya sistemi üzerinde kullanılabilir olup olmadığını tip bilgisiyle birlikte değerlendirir.
-    /// Yalnızca fiziksel hedefe sahip pin türleri için "konumu aç" anlamlıdır.
-    /// </summary>
-    public static bool CanOpenLocation(Pin pin)
-        => pin.Type is PinType.Application or PinType.File or PinType.Folder
-            or PinType.NetworkPath or PinType.Batch or PinType.PowerShell or PinType.SystemTool;
-
-    /// <summary>
-    /// Yönetici yetkisi gerektirebilecek pin türleri.
-    /// </summary>
-    public static bool CanRunAsAdmin(Pin pin)
-        => pin.Type is PinType.Application or PinType.Command or PinType.PowerShell or PinType.Batch;
-
-    private static string GetFolderTarget(Pin pin)
+    private static string DescribeLaunchError(string messageKey, LaunchResult result)
     {
-        if (pin.Type is PinType.Folder or PinType.NetworkPath)
+        var reason = result.Error switch
         {
-            return pin.Target;
-        }
+            LaunchError.Disabled => Loc.T("LaunchErrorDisabled"),
+            LaunchError.InvalidTarget => Loc.T("LaunchErrorInvalidTarget"),
+            _ => result.ErrorDetail,
+        };
 
-        var path = PinQuick.Core.Security.PathValidation.ResolveEnvironmentVariables(pin.Target);
-        var directory = Path.GetDirectoryName(path);
-        return string.IsNullOrEmpty(directory) ? path : directory;
+        return string.IsNullOrEmpty(reason) ? Loc.T(messageKey) : $"{Loc.T(messageKey)} {reason}";
     }
 
     [RelayCommand]
@@ -925,28 +898,7 @@ public async Task AddPinToCollectionAsync(Pin pin, long collectionId)
         }
 
         var json = await File.ReadAllTextAsync(filePath);
-        var items = PinExportService.Parse(json);
-
-        var added = 0;
-        foreach (var item in items)
-        {
-            if (item is null)
-            {
-                continue;
-            }
-
-            try
-            {
-                await _pinManager.AddAsync(PinExportService.ToPin(item));
-                added++;
-            }
-            catch (DuplicatePinException)
-            {
-            }
-            catch (FormatException)
-            {
-            }
-        }
+        var added = await Task.Run(() => new PinImporter(_pinManager, _collectionManager).ImportAsync(json));
 
         await LoadAsync();
         if (added == 0)
@@ -968,22 +920,17 @@ public async Task AddPinToCollectionAsync(Pin pin, long collectionId)
             return;
         }
 
-        var pins = await _pinManager.GetAllAsync();
-        IEnumerable<Pin> selected = pins;
-
-        if (filter is not null && filter != PinFilter.All)
+        var collections = Collections.Select(item => item.Item).ToList();
+        var list = await Task.Run(async () =>
         {
-            selected = selected.Where(pin => PinFilterMapping.Matches(pin, filter.Value));
-        }
-
-        if (collection is not null && collection.Id != 0)
-        {
-            selected = selected.Where(pin => pin.CollectionIds.Contains(collection.Id));
-        }
-
-        var list = selected.ToList();
-        var json = PinExportService.Export(list);
-        await File.WriteAllTextAsync(filePath, json);
+            var pins = await _pinManager.GetAllAsync();
+            var selected = pins
+                .Where(pin => filter is null || PinFilterMapping.Matches(pin, filter.Value))
+                .Where(pin => collection is null || pin.CollectionIds.Contains(collection.Id))
+                .ToList();
+            await File.WriteAllTextAsync(filePath, PinExportService.Export(selected, collections));
+            return selected;
+        });
 
         if (list.Count == 0)
         {

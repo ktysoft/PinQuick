@@ -97,6 +97,42 @@ public sealed class DatabaseMigrationTests : IDisposable
         Assert.Single(pin.CollectionIds);
     }
 
+    [Fact]
+    public async Task Initialize_PinWithDeletedCollection_MigratesWithoutMembership()
+    {
+        CreateV1Schema();
+        ExecuteWithoutForeignKeys("UPDATE Pins SET CollectionId = 99;");
+
+        new DatabaseInitializer(_connectionString + ";Foreign Keys=True").Initialize();
+
+        var pin = Assert.Single(await new SqlitePinRepository(_connectionString).GetAllAsync());
+        Assert.Empty(pin.CollectionIds);
+        Assert.Null(pin.CollectionId);
+    }
+
+    [Fact]
+    public async Task Initialize_InterruptedMigration_CanBeRepeated()
+    {
+        CreateV1Schema();
+        var initializer = new DatabaseInitializer(_connectionString);
+        initializer.Initialize();
+        ExecuteWithoutForeignKeys("UPDATE SchemaVersion SET Version = 1;");
+
+        initializer.Initialize();
+
+        var pin = Assert.Single(await new SqlitePinRepository(_connectionString).GetAllAsync());
+        Assert.Single(pin.CollectionIds);
+    }
+
+    private void ExecuteWithoutForeignKeys(string sql)
+    {
+        using var connection = new SqliteConnection(_connectionString + ";Foreign Keys=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
     public void Dispose()
     {
         try

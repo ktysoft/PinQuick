@@ -84,6 +84,8 @@ public partial class App : Application
             {
                 mainWindow.InitializeNativeBridge();
             }
+
+            _ = Task.Run(UpdateService.DeleteDownloads);
         }
         catch (Exception ex)
         {
@@ -181,8 +183,27 @@ public partial class App : Application
     [DllImport("user32.dll")]
     private static extern bool AllowSetForegroundWindow(uint processId);
 
+    /// <summary>
+    /// Pencere durumunu kaydeder, tepsi ikonunu ve tek örnek kilidini bırakıp süreci bitirir.
+    /// </summary>
+    public static void Shutdown()
+    {
+        ReleaseSystemResources();
+        Environment.Exit(0);
+    }
+
+    private static void ReleaseSystemResources()
+    {
+        (Window as MainWindow)?.ReleaseSystemResources();
+        _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
+    }
+
     public static void Restart()
     {
+        // Kilit önce bırakılır; yoksa yeni süreç "zaten çalışıyor" uyarısı verip kapanabilir.
+        ReleaseSystemResources();
+
         try
         {
             Process.Start(new ProcessStartInfo

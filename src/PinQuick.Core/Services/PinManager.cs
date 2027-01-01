@@ -53,6 +53,19 @@ public sealed class PinManager
             throw new ArgumentException("Güncellenecek pinin Id değeri geçersiz.", nameof(pin));
         }
 
+        // Hedef değişmediyse denetlenmez: eski sürümlerden kalan yinelenen pinler de
+        // açılabilmeli ve favoriye eklenebilmelidir.
+        var current = await _repository.GetByIdAsync(pin.Id, cancellationToken);
+        if (current is not null
+            && (current.Type != pin.Type || !string.Equals(current.Target, pin.Target, StringComparison.OrdinalIgnoreCase)))
+        {
+            var duplicate = await _repository.FindDuplicateAsync(pin.Type, pin.Target, cancellationToken);
+            if (duplicate is not null)
+            {
+                throw new DuplicatePinException(duplicate);
+            }
+        }
+
         pin.UpdatedAt = DateTime.UtcNow;
         await _repository.UpdateAsync(pin, cancellationToken);
     }
@@ -62,9 +75,6 @@ public sealed class PinManager
 
     public Task ReorderAsync(IReadOnlyList<(long Id, int SortOrder)> orderedItems, CancellationToken cancellationToken = default)
         => _repository.ReorderAsync(orderedItems, cancellationToken);
-
-    public Task<int> CountAsync(CancellationToken cancellationToken = default)
-        => _repository.CountAsync(cancellationToken);
 
     public Task ClearCollectionAsync(long collectionId, CancellationToken cancellationToken = default)
         => _repository.ClearCollectionAsync(collectionId, cancellationToken);

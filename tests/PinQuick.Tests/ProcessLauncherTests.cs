@@ -240,7 +240,129 @@ public sealed class ProcessLauncherTests
         var result = _launcher.Start(pin);
 
         Assert.False(result.Success);
-        Assert.NotNull(result.ErrorMessage);
+        Assert.Equal(LaunchError.Disabled, result.Error);
+    }
+
+    [Fact]
+    public void Start_ShellReusesExistingProcess_IsSuccess()
+    {
+        // Klasör ya da web adresi açık bir süreçte gösterilince Process.Start null döner.
+        var launcher = new ProcessLauncher(_ => null);
+
+        var result = launcher.Start(new Pin { Title = "Klasör", Type = PinType.Folder, Target = @"C:\" });
+
+        Assert.True(result.Success);
+        Assert.Null(result.ProcessId);
+    }
+
+    [Fact]
+    public void Start_InvalidTarget_ReportsReason()
+    {
+        var result = _launcher.Start(new Pin { Title = "x", Type = PinType.Website, Target = "github.com" });
+
+        Assert.Equal(LaunchError.InvalidTarget, result.Error);
+    }
+
+    [Fact]
+    public void Start_SystemError_ReportsDetail()
+    {
+        var launcher = new ProcessLauncher(_ => throw new System.ComponentModel.Win32Exception(2));
+
+        var result = launcher.Start(new Pin { Title = "x", Type = PinType.File, Target = @"C:\yok.txt" });
+
+        Assert.Equal(LaunchError.StartFailed, result.Error);
+        Assert.False(string.IsNullOrEmpty(result.ErrorDetail));
+    }
+
+    [Fact]
+    public void BuildStartInfo_PowerShellScriptPathWithSpaces_Runs()
+    {
+        var directory = Directory.CreateTempSubdirectory("pin quick ").FullName;
+        var script = Path.Combine(directory, "a b.ps1");
+        File.WriteAllText(script, "param($x) Write-Output \"sonuc:$x\"");
+        try
+        {
+            Assert.Contains("sonuc:iki kelime", RunPowerShell(script, "\"iki kelime\""), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void BuildStartInfo_PowerShellCommandWithQuotes_Runs()
+        => Assert.Contains("a  b", RunPowerShell("Write-Output \"a  b\"", string.Empty), StringComparison.Ordinal);
+
+    private string RunPowerShell(string target, string arguments)
+    {
+        var info = _launcher.BuildStartInfo(new Pin
+        {
+            Title = "ps",
+            Type = PinType.PowerShell,
+            Target = target,
+            Arguments = arguments,
+        })!;
+        // Test penceresi açık kalmasın ve makinenin betik ilkesi sonucu etkilemesin.
+        info.Arguments = info.Arguments.Replace("-NoExit", "-ExecutionPolicy Bypass", StringComparison.Ordinal);
+        info.RedirectStandardOutput = true;
+        info.CreateNoWindow = true;
+        using var process = System.Diagnostics.Process.Start(info)!;
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return output;
+    }
+
+    [Fact]
+    public void BuildStartInfo_ElevatedBatch_KeepsQuotedArguments()
+    {
+        var batchPath = Path.GetTempFileName();
+        try
+        {
+            var info = _launcher.BuildStartInfo(new Pin
+            {
+                Title = "b",
+                Type = PinType.Batch,
+                Target = batchPath,
+                Arguments = "\"iki kelime\"",
+                RunAsAdministrator = true,
+            });
+
+            Assert.Equal($"/d /s /c \"\"{batchPath}\" \"iki kelime\"\"", info!.Arguments);
+        }
+        finally
+        {
+            File.Delete(batchPath);
+        }
+    }
+
+    [Fact]
+    public void BuildStartInfo_SystemTool_PassesArguments()
+    {
+        var info = _launcher.BuildStartInfo(new Pin
+        {
+            Title = "x",
+            Type = PinType.SystemTool,
+            Target = "devmgmt.msc",
+            Arguments = "/s",
+        });
+
+        Assert.Equal("/s", info!.Arguments);
+    }
+
+    [Fact]
+    public void BuildStartInfo_Custom_ExpandsVariablesAndPassesArguments()
+    {
+        var info = _launcher.BuildStartInfo(new Pin
+        {
+            Title = "x",
+            Type = PinType.Custom,
+            Target = @"%SystemRoot%\notepad.exe",
+            Arguments = "a.txt",
+        });
+
+        Assert.DoesNotContain("%", info!.FileName, StringComparison.Ordinal);
+        Assert.Equal("a.txt", info.Arguments);
     }
 
     [Fact]

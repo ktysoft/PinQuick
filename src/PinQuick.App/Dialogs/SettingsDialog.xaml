@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:PinQuick.App.Controls"
     xmlns:svc="using:PinQuick.App.Services"
     Title="{x:Bind svc:Strings.SettingsDialogTitle}"
     PrimaryButtonText="{x:Bind svc:Strings.SaveButton}"
@@ -22,6 +23,7 @@
         <TextBlock Text="{x:Bind svc:Strings.ThemeLabel}" FontWeight="SemiBold" />
         <ComboBox x:Name="ThemeCombo"
                   HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="{x:Bind svc:Strings.ThemeSystem}" />
             <ComboBoxItem Content="{x:Bind svc:Strings.ThemeDark}" />
             <ComboBoxItem Content="{x:Bind svc:Strings.ThemeLight}" />
         </ComboBox>
@@ -95,23 +97,7 @@
         </ComboBox>
 
         <TextBlock Text="{x:Bind svc:Strings.UpdateCheckTitle}" FontWeight="SemiBold" />
-        <StackPanel Spacing="8">
-            <Button x:Name="CheckUpdatesButton"
-                    Content="{x:Bind svc:Strings.CheckUpdatesButton}"
-                    HorizontalAlignment="Left"
-                    Click="CheckUpdatesButton_Click" />
-            <StackPanel x:Name="UpdateStatusPanel"
-                        Spacing="8"
-                        Visibility="Collapsed">
-                <TextBlock x:Name="UpdateStatusText"
-                           TextWrapping="Wrap" />
-                <HyperlinkButton x:Name="UpdateDownloadLink"
-                                 Padding="0"
-                                 VerticalAlignment="Center"
-                                 Visibility="Collapsed"
-                                 Click="UpdateDownloadLink_Click" />
-            </StackPanel>
-        </StackPanel>
+        <controls:UpdatePanel x:Name="Updates" />
 
         <Button Content="{x:Bind svc:Strings.MenuShowTour}"
                 HorizontalAlignment="Left"

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using PinQuick.Storage;
+using PinQuick.Storage.Database;
 
 namespace PinQuick.App.Services;
 
@@ -9,6 +10,9 @@ namespace PinQuick.App.Services;
 /// </summary>
 public static class BackupService
 {
+    private const string DatabaseEntryName = "pins.db";
+    private const string SettingsEntryName = "settings.json";
+
     public static string BackupDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinQuick", "Backup");
 
@@ -23,24 +27,34 @@ public static class BackupService
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var archivePath = Path.Combine(backupDirectory, $"pinquick-backup-{stamp}.zip");
 
-        using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create);
-        var databasePath = Path.Combine(StoragePaths.ResolveDataDirectory(), "pins.db");
-        if (File.Exists(databasePath))
+        // Arşiv geçici klasörde tamamlanır; hata olursa yedek klasöründe yarım dosya kalmaz.
+        var tempDirectory = Directory.CreateTempSubdirectory("pinquick-backup-");
+        try
         {
-            archive.CreateEntryFromFile(databasePath, "pins.db");
-        }
+            var databaseCopy = Path.Combine(tempDirectory.FullName, DatabaseEntryName);
+            DatabaseBackup.Export(StoragePaths.CreateConnectionString(), databaseCopy);
 
-        var settingsPath = AppSettings.SettingsPath;
-        if (File.Exists(settingsPath))
+            var tempArchive = Path.Combine(tempDirectory.FullName, "backup.zip");
+            using (var archive = ZipFile.Open(tempArchive, ZipArchiveMode.Create))
+            {
+                archive.CreateEntryFromFile(databaseCopy, DatabaseEntryName);
+                if (File.Exists(AppSettings.SettingsPath))
+                {
+                    archive.CreateEntryFromFile(AppSettings.SettingsPath, SettingsEntryName);
+                }
+            }
+
+            File.Move(tempArchive, archivePath, overwrite: true);
+            return archivePath;
+        }
+        finally
         {
-            archive.CreateEntryFromFile(settingsPath, "settings.json");
+            tempDirectory.Delete(recursive: true);
         }
-
-        return archivePath;
     }
 
     /// <summary>
-    /// ZIP yedeğindeki dosyaları gerçek veri konumlarına geri yazar.
+    /// ZIP yedeğini doğrular ve mevcut verilerin yerine koyar.
     /// Geri yükleme sonrasında uygulamanın yeniden başlatılması gerekir.
     /// </summary>
     public static void RestoreBackup(string archivePath)
@@ -48,30 +62,20 @@ public static class BackupService
         ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
 
         using var archive = ZipFile.OpenRead(archivePath);
-        var dataDirectory = StoragePaths.ResolveDataDirectory();
-        Directory.CreateDirectory(dataDirectory);
+        var databaseEntry = archive.GetEntry(DatabaseEntryName)
+            ?? throw new InvalidDataException("Yedekte veritabanı yok.");
 
-        foreach (var entry in archive.Entries)
+        var tempDirectory = Directory.CreateTempSubdirectory("pinquick-restore-");
+        try
         {
-            var destination = entry.FullName switch
-            {
-                "pins.db" => Path.Combine(dataDirectory, "pins.db"),
-                "settings.json" => AppSettings.SettingsPath,
-                _ => null,
-            };
-
-            if (destination is null)
-            {
-                continue;
-            }
-
-            var directory = Path.GetDirectoryName(destination);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            entry.ExtractToFile(destination, overwrite: true);
+            var databaseCopy = Path.Combine(tempDirectory.FullName, DatabaseEntryName);
+            databaseEntry.ExtractToFile(databaseCopy);
+            DatabaseBackup.Import(databaseCopy, StoragePaths.CreateConnectionString());
+            archive.GetEntry(SettingsEntryName)?.ExtractToFile(AppSettings.SettingsPath, overwrite: true);
+        }
+        finally
+        {
+            tempDirectory.Delete(recursive: true);
         }
     }
 }

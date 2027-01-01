@@ -77,6 +77,11 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>
+    /// Bellekteki ayarları bırakır; sonraki erişimde dosyadan yeniden okunur.
+    /// </summary>
+    public static void Reload() => _instance = null;
+
     private static AppSettings Load()
     {
         try
@@ -124,6 +129,4 @@ public sealed class AppSettings
         {
         }
     }
-
-    internal static void Reset() => _instance = null;
 }

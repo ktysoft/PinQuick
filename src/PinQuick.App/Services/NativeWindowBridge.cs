@@ -144,6 +144,8 @@ internal sealed class NativeWindowBridge : IDisposable
         SetForegroundWindow(hwnd);
     }
 
+    internal static bool IsForeground(nint hwnd) => GetForegroundWindow() == hwnd;
+
     public void Dispose()
     {
         if (_disposed)
@@ -237,7 +239,7 @@ internal sealed class NativeWindowBridge : IDisposable
 
             if (message == WmLButtonDblClk)
             {
-                ToggleWindowRequested?.Invoke();
+                ShowRequested?.Invoke();
                 return 0;
             }
         }
@@ -263,7 +265,7 @@ internal sealed class NativeWindowBridge : IDisposable
         var command = TrackPopupMenu(_menu, TpmReturnCmd, point.X, point.Y, 0, _hwnd, 0);
         if (command == CmdShow)
         {
-            ToggleWindowRequested?.Invoke();
+            ShowRequested?.Invoke();
         }
         else if (command == CmdExit)
         {
@@ -362,6 +364,9 @@ internal sealed class NativeWindowBridge : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out NativePoint lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(nint hWnd);

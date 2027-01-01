@@ -6,6 +6,17 @@ namespace PinQuick.Storage.Repositories;
 
 public sealed class SqlitePinRepository : IPinRepository
 {
+    /// <summary>
+    /// Sütun sırası <see cref="ReadPin"/> ile aynı olmalıdır.
+    /// </summary>
+    private const string SelectPins =
+        """
+        SELECT Id, Title, Description, Type, Target, Arguments, WorkingDirectory, Icon,
+               CollectionId, IsFavorite, IsEnabled, CreatedAt, UpdatedAt, LastUsedAt,
+               UseCount, SortOrder, Tags, RunAsAdministrator, OpenWith, CustomColor, CustomShortcut
+        FROM Pins
+        """;
+
     private readonly string _connectionString;
 
     public SqlitePinRepository(string connectionString)
@@ -21,11 +32,8 @@ public sealed class SqlitePinRepository : IPinRepository
 
         using var command = connection.CreateCommand();
         command.CommandText =
-            """
-            SELECT Id, Title, Description, Type, Target, Arguments, WorkingDirectory, Icon,
-                   CollectionId, IsFavorite, IsEnabled, CreatedAt, UpdatedAt, LastUsedAt,
-                   UseCount, SortOrder, Tags, RunAsAdministrator, OpenWith, CustomColor, CustomShortcut
-            FROM Pins
+            $"""
+            {SelectPins}
             WHERE Id = $id
             """;
         command.Parameters.AddWithValue("$id", id);
@@ -48,11 +56,8 @@ public sealed class SqlitePinRepository : IPinRepository
 
         using var command = connection.CreateCommand();
         command.CommandText =
-            """
-            SELECT Id, Title, Description, Type, Target, Arguments, WorkingDirectory, Icon,
-                   CollectionId, IsFavorite, IsEnabled, CreatedAt, UpdatedAt, LastUsedAt,
-                   UseCount, SortOrder, Tags, RunAsAdministrator, OpenWith, CustomColor, CustomShortcut
-            FROM Pins
+            $"""
+            {SelectPins}
             ORDER BY SortOrder ASC, Title COLLATE NOCASE ASC
             """;
 
@@ -241,18 +246,6 @@ public sealed class SqlitePinRepository : IPinRepository
         transaction.Commit();
     }
 
-    public async Task<int> CountAsync(CancellationToken cancellationToken = default)
-    {
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken);
-
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM Pins";
-
-        var result = await command.ExecuteScalarAsync(cancellationToken);
-        return Convert.ToInt32(result ?? 0);
-    }
-
     public async Task<Pin?> FindDuplicateAsync(PinType type, string target, CancellationToken cancellationToken = default)
     {
         await using var connection = new SqliteConnection(_connectionString);
@@ -260,11 +253,8 @@ public sealed class SqlitePinRepository : IPinRepository
 
         using var command = connection.CreateCommand();
         command.CommandText =
-            """
-            SELECT Id, Title, Description, Type, Target, Arguments, WorkingDirectory, Icon,
-                   CollectionId, IsFavorite, IsEnabled, CreatedAt, UpdatedAt, LastUsedAt,
-                   UseCount, SortOrder, Tags, RunAsAdministrator, OpenWith, CustomColor, CustomShortcut
-            FROM Pins
+            $"""
+            {SelectPins}
             WHERE Type = $type AND Target = $target COLLATE NOCASE
             ORDER BY Id
             LIMIT 1

@@ -36,14 +36,12 @@ public static class Loc
 
         // Sidebar
         ["SideCategories"] = "Kategoriler",
-        ["SideRecent"] = "Son Kullanılanlar",
         ["SideCollections"] = "Koleksiyonlar",
         ["SideToggleCollectionsTooltip"] = "Koleksiyonları göster / gizle",
         ["SideNewCollectionTooltip"] = "Yeni koleksiyon",
         ["SideAbout"] = "Hakkında",
         ["SideAboutTooltip"] = "Uygulama hakkında",
         ["GridReorderTooltip"] = "Ana görünümde kartları sürükleyerek sıralayabilirsin",
-        ["DragToReorder"] = "Sıralamak için bırakın",
 
         // Sorting
         ["SortTooltip"] = "Sıralama",
@@ -86,14 +84,10 @@ public static class Loc
         ["EmptyDescription"] = "Sık kullandığın uygulama, klasör, dosya veya web sitesini buraya ekle.",
         ["EmptyFirstPin"] = "İlk Pini Oluştur",
         ["DetailOpen"] = "Aç",
-        ["DetailFavorite"] = "Favori",
         ["DetailRunAsAdmin"] = "Yönetici olarak çalıştır",
         ["DetailOpenLocation"] = "Konumu aç",
         ["DetailEdit"] = "Düzenle",
         ["DetailDelete"] = "Sil",
-        ["DetailLastUsed"] = "Son kullanım",
-        ["DetailUseCount"] = "Kullanım sayısı",
-        ["DetailBroken"] = "Hedef şu an bulunamıyor",
         ["BrokenBadgeTooltip"] = "Hedef bulunamadı veya geçersiz",
         ["ContextAddFavorite"] = "Favorilere ekle",
         ["ContextRemoveFavorite"] = "Favorilerden çıkar",
@@ -101,7 +95,6 @@ public static class Loc
         ["ContextNewCollection"] = "Yeni Koleksiyon Oluştur",
         ["ContextRenameCollection"] = "Yeniden Adlandır",
         ["ContextPickColor"] = "Renk Seç",
-        ["ContextNoCollection"] = "Koleksiyonsuz",
 
         // Status messages
         ["MsgNoPinsFound"] = "Pin bulunamadı.",
@@ -114,11 +107,14 @@ public static class Loc
         ["MsgImportNothing"] = "Import edilecek yeni pin bulunamadı.",
         ["MsgExportDone"] = "{0} pin dışa aktarıldı.",
         ["MsgExportNothing"] = "Dışa aktarılacak pin yok.",
+        ["MsgExportFailed"] = "Dosya yazılamadı.",
+        ["MsgImportFailed"] = "Dosya okunamadı veya PinQuick biçiminde değil.",
         ["MsgLaunchFailed"] = "Pin başlatılamadı.",
+        ["LaunchErrorDisabled"] = "Pin devre dışı.",
+        ["LaunchErrorInvalidTarget"] = "Hedef bulunamadı veya geçersiz.",
         ["MsgOpenLocationFailed"] = "Konum açılamadı.",
         ["MsgBackupCreated"] = "Yedek oluşturuldu.",
         ["MsgBackupFailed"] = "Yedek oluşturulamadı.",
-        ["MsgRestoreDone"] = "Yedek geri yüklendi. Uygulama yeniden başlatılacak.",
         ["MsgRestoreFailed"] = "Yedek geri yüklenemedi.",
         ["RestoreConfirmMessage"] = "Bu işlem mevcut pinleri seçilen yedekteki verilerle değiştirecek. Emin misiniz?",
         ["RestoreButton"] = "Geri Yükle",
@@ -193,6 +189,7 @@ public static class Loc
         ["SettingsDialogTitle"] = "Ayarlar",
         ["ThemeLabel"] = "Tema",
         ["ThemeDark"] = "Koyu",
+        ["ThemeSystem"] = "Sistem",
         ["ThemeLight"] = "Açık",
         ["LanguageLabel"] = "Dil",
         ["LanguageTurkish"] = "Türkçe",
@@ -211,6 +208,7 @@ public static class Loc
         ["HotkeyModifierAlt"] = "Alt",
         ["HotkeyInputPlaceholder"] = "Yukarıdaki tuşlarla birlikte bir tuşa basın...",
         ["HotkeyErrorModifierOnly"] = "Yalnızca Ctrl/Shift/Alt kısayol olarak kabul edilmez; en az bir ana tuş seçin.",
+        ["HotkeyErrorNeedsModifier"] = "Tek başına bu tuş diğer programlarda yazmayı engeller. Ctrl ya da Alt ekleyin veya F1-F24 kullanın.",
         ["HotkeyMsgInUse"] = "Bu kısayol başka bir program tarafından kullanılıyor veya Windows'a ayrılmış. Global kısayol kapalı bırakıldı; farklı bir kısayol deneyebilirsiniz.",
         ["RestartRequiredMessage"] = "Dil değişikliği için uygulamanın yeniden başlatılması gerekir. Şimdi yeniden başlatılsın mı?",
         ["RestartButton"] = "Yeniden Başlat",
@@ -223,11 +221,17 @@ public static class Loc
         ["UpdateChecking"] = "Güncellemeler kontrol ediliyor...",
         ["UpdateUpToDate"] = "En son sürümü kullanıyorsunuz.",
         ["UpdateAvailable"] = "Yeni sürüm mevcut: {0} (mevcut: {1})",
-        ["UpdateDownload"] = "İndir",
         ["UpdateCheckFailed"] = "Güncellemeler kontrol edilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+        ["UpdateInstall"] = "Güncelle",
+        ["UpdateRetry"] = "Tekrar dene",
+        ["UpdateDownloading"] = "İndiriliyor: %{0}",
+        ["UpdateInstalling"] = "Kuruluyor. Uygulama kapanıp yeniden açılacak...",
+        ["UpdateCancelled"] = "İndirme iptal edildi.",
+        ["UpdateVerifyFailed"] = "İndirilen dosya doğrulanamadı ve silindi.",
+        ["UpdateInstallFailed"] = "Güncelleme indirilemedi veya başlatılamadı.",
+        ["UpdateOpenPage"] = "Sürüm sayfasını aç",
 
         // Onboarding turu
-        ["TourTitle"] = "PinQuick Turu",
 
         ["TourStep1Title"] = "Arama Kutusu",
         ["TourStep1Subtitle"] = "Pinleri başlıklarına, hedeflerine veya etiketlerine göre anında arayın.",
@@ -246,7 +250,6 @@ public static class Loc
 
         ["TourNext"] = "Sonraki",
         ["TourFinish"] = "Tamamla",
-        ["TourClose"] = "Kapat",
         ["TourSkip"] = "Atla",
         ["TourProgress"] = "Adım {0}/{1}",
 
@@ -279,7 +282,6 @@ public static class Loc
         ["AutoBackupNone"] = "Kapalı",
         ["AutoBackupDaily"] = "Günlük",
         ["AutoBackupWeekly"] = "Haftalık",
-        ["MsgAutoBackupCreated"] = "Otomatik yedek oluşturuldu.",
     };
 
     private static readonly Dictionary<string, string> _en = new()
@@ -298,14 +300,12 @@ public static class Loc
         ["SearchHistoryClear"] = "Clear history",
 
         ["SideCategories"] = "Categories",
-        ["SideRecent"] = "Recently Used",
         ["SideCollections"] = "Collections",
         ["SideToggleCollectionsTooltip"] = "Show / hide collections",
         ["SideNewCollectionTooltip"] = "New collection",
         ["SideAbout"] = "About",
         ["SideAboutTooltip"] = "About the app",
         ["GridReorderTooltip"] = "Drag cards to reorder in the main view",
-        ["DragToReorder"] = "Drop to reorder",
 
         ["SortTooltip"] = "Sorting",
         ["SortDefault"] = "Default order",
@@ -344,14 +344,10 @@ public static class Loc
         ["EmptyDescription"] = "Add apps, folders, files or websites you use often.",
         ["EmptyFirstPin"] = "Create your first pin",
         ["DetailOpen"] = "Open",
-        ["DetailFavorite"] = "Favorite",
         ["DetailRunAsAdmin"] = "Run as administrator",
         ["DetailOpenLocation"] = "Open location",
         ["DetailEdit"] = "Edit",
         ["DetailDelete"] = "Delete",
-        ["DetailLastUsed"] = "Last used",
-        ["DetailUseCount"] = "Use count",
-        ["DetailBroken"] = "Target currently not found",
         ["BrokenBadgeTooltip"] = "Target not found or invalid",
         ["ContextAddFavorite"] = "Add to favorites",
         ["ContextRemoveFavorite"] = "Remove from favorites",
@@ -359,7 +355,6 @@ public static class Loc
         ["ContextNewCollection"] = "Create New Collection",
         ["ContextRenameCollection"] = "Rename",
         ["ContextPickColor"] = "Pick Color",
-        ["ContextNoCollection"] = "No collection",
 
         ["MsgNoPinsFound"] = "No pins found.",
         ["MsgNothingToAdd"] = "No new pins to add.",
@@ -371,11 +366,14 @@ public static class Loc
         ["MsgImportNothing"] = "No new pins to import.",
         ["MsgExportDone"] = "Exported {0} pins.",
         ["MsgExportNothing"] = "No pins to export.",
+        ["MsgExportFailed"] = "The file could not be written.",
+        ["MsgImportFailed"] = "The file could not be read or is not in PinQuick format.",
         ["MsgLaunchFailed"] = "Failed to launch pin.",
+        ["LaunchErrorDisabled"] = "The pin is disabled.",
+        ["LaunchErrorInvalidTarget"] = "The target is missing or invalid.",
         ["MsgOpenLocationFailed"] = "Failed to open location.",
         ["MsgBackupCreated"] = "Backup created.",
         ["MsgBackupFailed"] = "Failed to create backup.",
-        ["MsgRestoreDone"] = "Backup restored. The app will restart.",
         ["MsgRestoreFailed"] = "Failed to restore backup.",
         ["RestoreConfirmMessage"] = "This will replace your current pins with the data from the selected backup. Are you sure?",
         ["RestoreButton"] = "Restore",
@@ -445,6 +443,7 @@ public static class Loc
         ["SettingsDialogTitle"] = "Settings",
         ["ThemeLabel"] = "Theme",
         ["ThemeDark"] = "Dark",
+        ["ThemeSystem"] = "System",
         ["ThemeLight"] = "Light",
         ["LanguageLabel"] = "Language",
         ["LanguageTurkish"] = "Turkish",
@@ -463,6 +462,7 @@ public static class Loc
         ["HotkeyModifierAlt"] = "Alt",
         ["HotkeyInputPlaceholder"] = "Press a key together with the modifiers above...",
         ["HotkeyErrorModifierOnly"] = "Ctrl/Shift/Alt alone is not a valid shortcut; choose at least one main key.",
+        ["HotkeyErrorNeedsModifier"] = "This key alone would block typing in other programs. Add Ctrl or Alt, or use F1-F24.",
         ["HotkeyMsgInUse"] = "This shortcut is already used by another program or reserved by Windows. The global hotkey was left off; you can try a different shortcut.",
         ["RestartRequiredMessage"] = "The app must restart to apply the language change. Restart now?",
         ["RestartButton"] = "Restart",
@@ -474,8 +474,15 @@ public static class Loc
         ["UpdateChecking"] = "Checking for updates...",
         ["UpdateUpToDate"] = "You are up to date.",
         ["UpdateAvailable"] = "New version available: {0} (current: {1})",
-        ["UpdateDownload"] = "Download",
         ["UpdateCheckFailed"] = "Could not check for updates. Check your internet connection and try again.",
+        ["UpdateInstall"] = "Update",
+        ["UpdateRetry"] = "Try again",
+        ["UpdateDownloading"] = "Downloading: {0}%",
+        ["UpdateInstalling"] = "Installing. The app will close and reopen...",
+        ["UpdateCancelled"] = "Download cancelled.",
+        ["UpdateVerifyFailed"] = "The downloaded file could not be verified and was deleted.",
+        ["UpdateInstallFailed"] = "The update could not be downloaded or started.",
+        ["UpdateOpenPage"] = "Open release page",
 
         ["AboutTitle"] = "About {0}",
         ["AboutDescription"] = "Quick access to your frequently used apps, folders, files and websites in one window.",
@@ -505,8 +512,6 @@ public static class Loc
         ["AutoBackupNone"] = "Off",
         ["AutoBackupDaily"] = "Daily",
         ["AutoBackupWeekly"] = "Weekly",
-        ["MsgAutoBackupCreated"] = "Automatic backup created.",
-        ["TourTitle"] = "PinQuick Tour",
 
         ["TourStep1Title"] = "Search Box",
         ["TourStep1Subtitle"] = "Instantly search pins by title, target or tags.",
@@ -525,7 +530,6 @@ public static class Loc
 
         ["TourNext"] = "Next",
         ["TourFinish"] = "Finish",
-        ["TourClose"] = "Close",
         ["TourSkip"] = "Skip",
         ["TourProgress"] = "Step {0}/{1}",
     };
@@ -544,24 +548,19 @@ public static class Strings
     public static string MenuBackup => Loc.T("MenuBackup");
     public static string MenuRestore => Loc.T("MenuRestore");
     public static string MenuShowTour => Loc.T("MenuShowTour");
-    public static string TourProgress => Loc.T("TourProgress");
     public static string TourNext => Loc.T("TourNext");
     public static string TourSkip => Loc.T("TourSkip");
     public static string HeadSettingsTooltip => Loc.T("HeadSettingsTooltip");
     public static string HeadRefreshTooltip => Loc.T("HeadRefreshTooltip");
     public static string SearchPlaceholder => Loc.T("SearchPlaceholder");
-    public static string SearchHistoryLabel => Loc.T("SearchHistoryLabel");
-    public static string SearchHistoryClear => Loc.T("SearchHistoryClear");
 
     public static string SideCategories => Loc.T("SideCategories");
-    public static string SideRecent => Loc.T("SideRecent");
     public static string SideCollections => Loc.T("SideCollections");
     public static string SideToggleCollectionsTooltip => Loc.T("SideToggleCollectionsTooltip");
     public static string SideNewCollectionTooltip => Loc.T("SideNewCollectionTooltip");
     public static string SideAbout => Loc.T("SideAbout");
     public static string SideAboutTooltip => Loc.T("SideAboutTooltip");
     public static string GridReorderTooltip => Loc.T("GridReorderTooltip");
-    public static string DragToReorder => Loc.T("DragToReorder");
     public static string SortTooltip => Loc.T("SortTooltip");
     public static string SortDefault => Loc.T("SortDefault");
     public static string SortNameAsc => Loc.T("SortNameAsc");
@@ -577,15 +576,9 @@ public static class Strings
     public static string FooterSponsorTooltip => Loc.T("FooterSponsorTooltip");
     public static string FooterVersionNumber => string.Format(Loc.T("FooterVersion"), AppInfo.Version);
 
-    public static string EmptyNoPins => Loc.T("EmptyNoPins");
     public static string EmptyDescription => Loc.T("EmptyDescription");
     public static string EmptyFirstPin => Loc.T("EmptyFirstPin");
 
-    public static string DetailOpen => Loc.T("DetailOpen");
-    public static string DetailFavorite => Loc.T("DetailFavorite");
-    public static string DetailRunAsAdmin => Loc.T("DetailRunAsAdmin");
-    public static string DetailOpenLocation => Loc.T("DetailOpenLocation");
-    public static string DetailEdit => Loc.T("DetailEdit");
     public static string DetailDelete => Loc.T("DetailDelete");
     public static string BrokenBadgeTooltip => Loc.T("BrokenBadgeTooltip");
 
@@ -621,11 +614,10 @@ public static class Strings
     public static string CollectionNamePlaceholder => Loc.T("CollectionNamePlaceholder");
     public static string FieldCollectionColor => Loc.T("FieldCollectionColor");
     public static string NoColorButton => Loc.T("NoColorButton");
-    public static string AlreadyRunningTitle => Loc.T("AlreadyRunningTitle");
-    public static string AlreadyRunningMessage => Loc.T("AlreadyRunningMessage");
 
     public static string SettingsDialogTitle => Loc.T("SettingsDialogTitle");
     public static string ThemeLabel => Loc.T("ThemeLabel");
+    public static string ThemeSystem => Loc.T("ThemeSystem");
     public static string ThemeDark => Loc.T("ThemeDark");
     public static string ThemeLight => Loc.T("ThemeLight");
     public static string LanguageLabel => Loc.T("LanguageLabel");
@@ -644,26 +636,14 @@ public static class Strings
     public static string HotkeyModifierShift => Loc.T("HotkeyModifierShift");
     public static string HotkeyModifierAlt => Loc.T("HotkeyModifierAlt");
     public static string HotkeyInputPlaceholder => Loc.T("HotkeyInputPlaceholder");
-    public static string HotkeyErrorModifierOnly => Loc.T("HotkeyErrorModifierOnly");
-    public static string RestartButton => Loc.T("RestartButton");
 
     public static string CheckUpdatesButton => Loc.T("CheckUpdatesButton");
     public static string FooterCheckUpdates => Loc.T("FooterCheckUpdates");
     public static string FooterCheckUpdatesTooltip => Loc.T("FooterCheckUpdatesTooltip");
     public static string UpdateCheckTitle => Loc.T("UpdateCheckTitle");
-    public static string UpdateChecking => Loc.T("UpdateChecking");
-    public static string UpdateUpToDate => Loc.T("UpdateUpToDate");
-    public static string UpdateAvailable => Loc.T("UpdateAvailable");
-    public static string UpdateDownload => Loc.T("UpdateDownload");
-    public static string UpdateCheckFailed => Loc.T("UpdateCheckFailed");
+    public static string UpdateOpenPage => Loc.T("UpdateOpenPage");
 
-    public static string CloseButton => Loc.T("CloseButton");
-    public static string ErrorTitle => Loc.T("ErrorTitle");
     public static string ThemeToggleTooltip => Loc.T("ThemeToggleTooltip");
-    public static string DragToCollection => Loc.T("DragToCollection");
-    public static string ExportFilterTitle => Loc.T("ExportFilterTitle");
-    public static string ExportFilterAll => Loc.T("ExportFilterAll");
-    public static string ExportFilterCurrent => Loc.T("ExportFilterCurrent");
     public static string AutoBackupLabel => Loc.T("AutoBackupLabel");
     public static string AutoBackupNone => Loc.T("AutoBackupNone");
     public static string AutoBackupDaily => Loc.T("AutoBackupDaily");

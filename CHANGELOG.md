@@ -3,6 +3,42 @@
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) ve
 [SemVer](https://semver.org/spec/v2.0.0.html) biçimine uyar.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- Uygulama içi güncelleme: "Güncelle" düğmesi kurucuyu indirir, SHA-256 özetini doğrular,
+  kurar ve uygulamayı yeni sürümle açar. İndirme yüzdesi görünür ve iptal edilebilir.
+- Ayarlara "Sistem" teması eklendi.
+- Dışa aktarma koleksiyonları ve pin sırasını da içeriyor; içe aktarma bunları geri kuruyor.
+
+### Düzeltildi
+
+- Yedek alma ve geri yükleme "dosya kullanımda" hatasıyla başarısız oluyordu. Geçersiz yedek
+  artık mevcut verilere dokunmadan reddediliyor.
+- Silinmiş koleksiyona bağlı pin ya da yarım kalmış geçiş, eski sürümden yükseltmede
+  uygulamanın açılmasını engelliyordu.
+- Klasör, web sitesi ve Windows ayarı açıldığı halde "başlatılamadı" mesajı çıkıyordu.
+- Yolunda boşluk olan `.ps1` dosyaları ve tırnak içeren PowerShell komutları çalışmıyordu.
+- "Windows ile başlat" ayarlar ikinci kez kaydedilince kapanıyordu; ayarları kaydetmek sistem
+  temasını "Açık" yapıyordu.
+- Ctrl ya da Alt içermeyen harfler global kısayol olarak kabul edilmiyor.
+- "Tüm Pinler"den sonra aynı koleksiyon yeniden seçilebiliyor.
+- Aynı durum mesajı art arda geldiğinde yeniden gösteriliyor.
+- Enter seçili pini açıyor.
+- Geçerli görünümü dışa aktarma seçili koleksiyonu dikkate alıyor.
+- Otomatik yedek denetimi açılıştan 30 saniye sonra yapılıyor; kısa oturumlarda da yedek alınıyor.
+- Kaldırıcı yalnız kurulan dosyaları siliyor ve "Windows ile başlat" kaydını temizliyor.
+- Tepsideki "Göster" ve global kısayol, arkada kalan pencereyi gizlemek yerine öne getiriyor.
+- Pencere, çıkarılmış monitörün konumunda açılmıyor.
+- "Konumu aç" yalnız dosya sisteminde konumu olan pinlerde görünüyor.
+- Pin düzenlerken yinelenen hedef reddediliyor.
+- Sistem aracı ve özel pinlerde parametreler kullanılıyor.
+- Sağ tıkla favoriden çıkarılan pin Favoriler listesinden kalkıyor.
+- Yeniden başlatma "zaten çalışıyor" uyarısına takılmıyor.
+- Başlatma ve içe aktarma hataları seçili dilde gösteriliyor.
+- Bir pencere açıkken ikincisini açma isteği hata üretmiyor.
+
 ## [1.4.2] - 2026-12-17
 
 ### Düzeltildi

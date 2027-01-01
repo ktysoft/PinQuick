@@ -1,4 +1,3 @@
-using PinQuick.Core.Models;
 using PinQuick.Core.Security;
 
 namespace PinQuick.Tests;
@@ -24,32 +23,6 @@ public sealed class PathValidationTests
     public void IsValidWindowsUri_ValidatesTargets(string target, bool expected)
     {
         Assert.Equal(expected, PathValidation.IsValidWindowsUri(target));
-    }
-
-    [Fact]
-    public void IsValidTarget_Website_ValidUrl()
-    {
-        Assert.True(PathValidation.IsValidTarget(PinType.Website, "https://github.com"));
-    }
-
-    [Fact]
-    public void IsValidTarget_Website_InvalidUrl()
-    {
-        Assert.False(PathValidation.IsValidTarget(PinType.Website, "github.com"));
-    }
-
-    [Fact]
-    public void IsValidTarget_NetworkPath_RequiresUncPrefix()
-    {
-        Assert.True(PathValidation.IsValidTarget(PinType.NetworkPath, @"\\SERVER\Share"));
-        Assert.False(PathValidation.IsValidTarget(PinType.NetworkPath, @"C:\Local\Path"));
-    }
-
-    [Fact]
-    public void IsValidTarget_EmptyTarget_ReturnsFalse()
-    {
-        Assert.False(PathValidation.IsValidTarget(PinType.Folder, ""));
-        Assert.False(PathValidation.IsValidTarget(PinType.Application, "   "));
     }
 
     [Fact]

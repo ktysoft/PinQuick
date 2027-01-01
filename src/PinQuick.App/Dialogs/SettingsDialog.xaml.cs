@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using PinQuick.App.Services;
+using PinQuick.Windows;
 using Windows.System;
 using Windows.UI.Core;
 
@@ -10,7 +11,12 @@ namespace PinQuick.App.Dialogs;
 
 public sealed partial class SettingsDialog : ContentDialog
 {
-    public string SelectedTheme => ThemeCombo.SelectedIndex == 0 ? "Dark" : "Light";
+    public string SelectedTheme => ThemeCombo.SelectedIndex switch
+    {
+        1 => "Dark",
+        2 => "Light",
+        _ => "Default",
+    };
 
     public string SelectedLanguage => LanguageCombo.SelectedIndex == 1 ? "en" : "tr";
 
@@ -35,12 +41,16 @@ public sealed partial class SettingsDialog : ContentDialog
 
     private int _hotkeyVk;
 
-    private bool _checkingUpdates;
-
     public SettingsDialog()
     {
         InitializeComponent();
-        ThemeCombo.SelectedIndex = AppSettings.Current.Theme == "Dark" ? 0 : 1;
+        Closed += (_, _) => Updates.Cancel();
+        ThemeCombo.SelectedIndex = AppSettings.Current.Theme switch
+        {
+            "Dark" => 1,
+            "Light" => 2,
+            _ => 0,
+        };
         LanguageCombo.SelectedIndex = Loc.Language == "en" ? 1 : 0;
         StartupToggle.IsOn = AppSettings.Current.RunAtStartup;
         MinimizeToTrayToggle.IsOn = AppSettings.Current.MinimizeToTray;
@@ -92,13 +102,13 @@ public sealed partial class SettingsDialog : ContentDialog
 
     private void Dialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        if (!GlobalHotkeyToggle.IsOn || _hotkeyVk != 0)
+        if (!GlobalHotkeyToggle.IsOn || HotkeyRules.IsAllowed(CurrentModifiers(), _hotkeyVk))
         {
             return;
         }
 
         args.Cancel = true;
-        ShowHint(Loc.T("HotkeyErrorModifierOnly"));
+        ShowHint(Loc.T(_hotkeyVk == 0 ? "HotkeyErrorModifierOnly" : "HotkeyErrorNeedsModifier"));
     }
 
     private void GlobalHotkeyToggle_Toggled(object sender, RoutedEventArgs e)
@@ -159,53 +169,5 @@ public sealed partial class SettingsDialog : ContentDialog
     {
         ShowTourRequested = true;
         Hide();
-    }
-
-    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_checkingUpdates)
-        {
-            return;
-        }
-
-        _checkingUpdates = true;
-        CheckUpdatesButton.IsEnabled = false;
-        UpdateStatusPanel.Visibility = Visibility.Visible;
-        UpdateDownloadLink.Visibility = Visibility.Collapsed;
-        UpdateStatusText.Text = Loc.T("UpdateChecking");
-
-        var result = await UpdateService.CheckForUpdatesAsync();
-
-        _checkingUpdates = false;
-        CheckUpdatesButton.IsEnabled = true;
-
-        if (!result.Succeeded)
-        {
-            UpdateStatusText.Text = Loc.T("UpdateCheckFailed");
-            return;
-        }
-
-        if (result.IsUpdateAvailable)
-        {
-            UpdateStatusText.Text = string.Format(Loc.T("UpdateAvailable"), result.LatestVersion, result.CurrentVersion);
-            if (!string.IsNullOrEmpty(result.ReleaseUrl))
-            {
-                UpdateDownloadLink.Content = Loc.T("UpdateDownload");
-                UpdateDownloadLink.Tag = result.ReleaseUrl;
-                UpdateDownloadLink.Visibility = Visibility.Visible;
-            }
-
-            return;
-        }
-
-        UpdateStatusText.Text = Loc.T("UpdateUpToDate");
-    }
-
-    private void UpdateDownloadLink_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is HyperlinkButton { Tag: string url } && Uri.TryCreate(url, UriKind.Absolute, out var uri))
-        {
-            _ = global::Windows.System.Launcher.LaunchUriAsync(uri);
-        }
     }
 }

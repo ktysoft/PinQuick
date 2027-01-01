@@ -47,23 +47,4 @@ public static partial class MarkdownFormatter
         text = text.Replace("---", string.Empty, StringComparison.Ordinal);
         return text.Trim();
     }
-
-    /// <summary>
-    /// İlk satırda veya kısa açıklamalarda özet göstermek için
-    /// kullanılabilecek kısaltılmış metni döndürür.
-    /// </summary>
-    public static string GetPreview(string? markdown, int maxLength = 120)
-    {
-        var text = ToPlainText(markdown);
-        if (text.Length <= maxLength)
-        {
-            return text;
-        }
-
-        var cut = text.AsSpan(0, maxLength);
-        var lastSpace = cut.LastIndexOf(' ');
-        return lastSpace > 0
-            ? $"{text[..lastSpace]}…"
-            : $"{text[..maxLength]}…";
-    }
 }
