@@ -3,7 +3,7 @@
 Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) ve
 [SemVer](https://semver.org/spec/v2.0.0.html) biçimine uyar.
 
-## [Yayınlanmadı]
+## [1.5.0] - 2027-01-01
 
 ### Eklendi
 
